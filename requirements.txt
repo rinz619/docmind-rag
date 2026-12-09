@@ -3,5 +3,5 @@ uvicorn[standard]>=0.30
 anthropic>=0.40
 google-genai>=1.0
 fastembed>=0.4
-numpy>=1.26
+numpy>=2.5.5
 pydantic>=2.7
