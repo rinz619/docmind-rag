@@ -59,7 +59,7 @@ flowchart LR
 git clone https://github.com/rinz619/docmind-rag.git
 cd docmind-rag
 python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 
 export ANTHROPIC_API_KEY=sk-ant-...   # optional, see below
 python -m app.ingest                  # builds the vector index
@@ -87,6 +87,7 @@ Put `.md` or `.txt` files in `data/docs/` and run `python -m app.ingest` again. 
 | `ANTHROPIC_API_KEY` | none | Claude API key. If unset, the app runs in retrieval-only mode. |
 | `CLAUDE_MODEL` | `claude-sonnet-5-5` | Claude model used for generation. |
 | `RATE_LIMIT_PER_MIN` | `8` | Maximum requests per IP per minute on `/api/ask`. |
+| `GLOBAL_LIMIT_PER_MIN` | `60` | Maximum total requests per minute across all clients (caps API spend). |
 | `DOCS_DIR` | `data/docs` | Folder of source documents. |
 | `INDEX_DIR` | `index` | Where the vector index is stored. |
 | `EMBED_MODEL` | `BAAI/bge-small-en-v1.5` | Embedding model name for fastembed. |
