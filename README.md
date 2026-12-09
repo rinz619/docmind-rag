@@ -140,7 +140,7 @@ The evaluation measures whether the correct source document appears in the top-4
 ```
 app/
   rag.py          chunking, embeddings, vector store, search
-  llm.py          grounded prompt and Claude streaming
+  llm.py          grounded prompt, provider selection, Gemini and Claude streaming
   main.py         FastAPI routes, SSE, rate limiting
   ingest.py       builds the vector index
   static/         single-page UI

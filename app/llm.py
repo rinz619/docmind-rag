@@ -1,4 +1,4 @@
-"""Claude integration: grounded prompt construction and streaming generation."""
+"""LLM integration (Gemini or Claude): grounded prompt construction and streaming generation."""
 from __future__ import annotations
 
 import os
