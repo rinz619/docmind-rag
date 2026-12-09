@@ -53,3 +53,30 @@ def test_save_and_load_roundtrip(tmp_path):
 def test_prompt_contains_numbered_sources_and_question():
     msg = build_user_message("Why?", [{"source": "a.md", "text": "because"}])
     assert "[1] (source: a.md)" in msg and "Question: Why?" in msg
+
+
+def test_provider_selection(monkeypatch):
+    from app import llm
+
+    for k in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "ANTHROPIC_API_KEY", "LLM_PROVIDER"):
+        monkeypatch.delenv(k, raising=False)
+    assert llm.provider() is None
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+    assert llm.provider() == "claude"
+    monkeypatch.setenv("GEMINI_API_KEY", "y")
+    assert llm.provider() == "gemini"
+    monkeypatch.setenv("LLM_PROVIDER", "claude")
+    assert llm.provider() == "claude"
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    assert llm.provider() is None
+
+
+def test_gemini_stream_yields_text_chunks_and_skips_empty():
+    from types import SimpleNamespace
+
+    from app.llm import stream_gemini
+
+    chunks = [SimpleNamespace(text="Hello "), SimpleNamespace(text=None), SimpleNamespace(text="world [1]")]
+    fake = SimpleNamespace(models=SimpleNamespace(generate_content_stream=lambda **kw: iter(chunks)))
+    out = list(stream_gemini("q?", [{"source": "a.md", "text": "t"}], client=fake))
+    assert "".join(out) == "Hello world [1]"

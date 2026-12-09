@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from .llm import MODEL, llm_enabled, stream_answer
+from .llm import llm_enabled, model_name, stream_answer
 from .rag import RagIndex
 
 DOCS_DIR = Path(os.getenv("DOCS_DIR", "data/docs"))
@@ -97,7 +97,7 @@ def health():
     return {
         "status": "ok",
         "chunks": len(index.chunks) if index else 0,
-        "llm": MODEL if llm_enabled() else "disabled (retrieval-only mode)",
+        "llm": model_name() if llm_enabled() else "disabled (retrieval-only mode)",
     }
 
 

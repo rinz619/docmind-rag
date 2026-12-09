@@ -1,19 +1,20 @@
-# DocMind: Retrieval-Augmented Q&A with Claude
+# DocMind: Retrieval-Augmented Q&A with Claude or Gemini
 
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
-![Claude](https://img.shields.io/badge/LLM-Claude-d97757)
+![LLM](https://img.shields.io/badge/LLM-Claude%20%7C%20Gemini-d97757)
 ![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)
 [![CI](https://github.com/rinz619/docmind-rag/actions/workflows/ci.yml/badge.svg)](https://github.com/rinz619/docmind-rag/actions/workflows/ci.yml)
 
-DocMind answers questions about a document collection. It finds the most relevant passages with local embeddings, passes them to Claude, and streams back an answer that **cites its sources** and **refuses to guess** when the documents don't contain the answer.
+DocMind answers questions about a document collection. It finds the most relevant passages with local embeddings, passes them to an LLM (Claude or Gemini, selectable), and streams back an answer that **cites its sources** and **refuses to guess** when the documents don't contain the answer.
 
 **Live demo: https://docmind-rag-bq7g.onrender.com/**
 (Hosted on a free tier, so the first request after a period of inactivity can take about a minute.)
 
 ## Features
 
-- **Grounded answers with citations.** Claude is instructed to answer only from the retrieved context and to cite passages as `[1]`, `[2]`.
+- **Provider-agnostic.** Works with Google Gemini (free tier available through Google AI Studio) or Anthropic Claude; set one key and it is picked automatically.
+- **Grounded answers with citations.** The model is instructed to answer only from the retrieved context and to cite passages as `[1]`, `[2]`.
 - **Says "I couldn't find it"** instead of hallucinating when the context doesn't cover the question.
 - **Streaming responses.** Sources arrive first, then answer tokens stream over Server-Sent Events.
 - **Local embeddings.** Uses `BAAI/bge-small-en-v1.5` through ONNX on CPU, with no GPU and no separate embeddings API.
@@ -30,7 +31,7 @@ flowchart LR
     API --> E[Embed query<br/>bge-small, ONNX]
     E --> S[(Vector index<br/>NumPy + chunk map)]
     S -- top-k passages --> P[Grounded prompt]
-    P --> C[Claude API]
+    P --> C[LLM: Gemini or Claude]
     C -- streamed tokens --> API
     API -- SSE: sources, then tokens --> U
 ```
@@ -39,7 +40,7 @@ flowchart LR
 
 1. **Ingest** (`python -m app.ingest`): documents in `data/docs` are split into overlapping, paragraph-aware chunks, embedded, normalised, and saved as `vectors.npy` plus `chunks.json`.
 2. **Retrieve**: the query is embedded and scored against every chunk by cosine similarity (one matrix-vector product), then the top-k chunks are returned.
-3. **Generate**: the passages are numbered and placed in the prompt. Claude answers using only that context.
+3. **Generate**: the passages are numbered and placed in the prompt. The model answers using only that context.
 4. **Stream**: the API sends the retrieved sources immediately, then streams the answer so the UI responds fast.
 
 ## Tech stack
@@ -47,7 +48,7 @@ flowchart LR
 | Layer | Choice |
 |---|---|
 | API | FastAPI, Pydantic, Uvicorn |
-| LLM | Anthropic Claude (Messages API, streaming) |
+| LLM | Google Gemini (`google-genai`) or Anthropic Claude (Messages API), both streamed |
 | Embeddings | fastembed with `BAAI/bge-small-en-v1.5` (ONNX, CPU) |
 | Vector search | NumPy cosine similarity over normalised vectors |
 | Frontend | Single static HTML page, no build step |
@@ -61,18 +62,18 @@ cd docmind-rag
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
 
-export ANTHROPIC_API_KEY=sk-ant-...   # optional, see below
+export GEMINI_API_KEY=...            # free key from Google AI Studio (or ANTHROPIC_API_KEY=sk-ant-...)
 python -m app.ingest                  # builds the vector index
 uvicorn app.main:app --reload         # open http://localhost:8000
 ```
 
-Without `ANTHROPIC_API_KEY`, the app still runs in **retrieval-only mode** and shows the matching passages without a generated answer.
+Without any API key, the app still runs in **retrieval-only mode** and shows the matching passages without a generated answer.
 
 ### With Docker
 
 ```bash
 docker build -t docmind-rag .
-docker run -p 7860:7860 -e ANTHROPIC_API_KEY=sk-ant-... docmind-rag
+docker run -p 7860:7860 -e GEMINI_API_KEY=... docmind-rag
 # open http://localhost:7860
 ```
 
@@ -84,8 +85,11 @@ Put `.md` or `.txt` files in `data/docs/` and run `python -m app.ingest` again. 
 
 | Variable | Default | Description |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | none | Claude API key. If unset, the app runs in retrieval-only mode. |
+| `GEMINI_API_KEY` | none | Google AI Studio key (free tier available). Preferred when both keys are set. |
+| `GEMINI_MODEL` | `gemini-3.5-flash` | Gemini model used for generation. |
+| `ANTHROPIC_API_KEY` | none | Claude API key (alternative provider). |
 | `CLAUDE_MODEL` | `claude-sonnet-5-5` | Claude model used for generation. |
+| `LLM_PROVIDER` | auto | Force `gemini` or `claude`. A forced provider without a key falls back to retrieval-only mode. |
 | `RATE_LIMIT_PER_MIN` | `8` | Maximum requests per IP per minute on `/api/ask`. |
 | `GLOBAL_LIMIT_PER_MIN` | `60` | Maximum total requests per minute across all clients (caps API spend). |
 | `DOCS_DIR` | `data/docs` | Folder of source documents. |
@@ -109,7 +113,7 @@ Request body:
 |---|---|
 | `sources` | `sources`: list of `{id, source, text, score}` |
 | `token` | `text`: next piece of the answer |
-| `error` | `message`: error from the LLM call |
+| `error` | `message`: generic error if the LLM call fails |
 | `done` | end of stream |
 
 ```bash
@@ -170,7 +174,9 @@ Dockerfile        container image (index built at image build time)
 
 ## Deploy
 
-**Render:** create a **Web Service** from this repo, runtime **Docker**, and set `ANTHROPIC_API_KEY` as an environment variable. Set a spending limit on your API key, since a public demo can be used by anyone.
+**Render:** create a **Web Service** from this repo, runtime **Docker**, and set `GEMINI_API_KEY` (or `ANTHROPIC_API_KEY`) as an environment variable. A public demo can be used by anyone, so keep the built-in rate limits and, if you use a paid key, set a spending limit.
+
+Note: on Google's free tier, prompts and responses may be used by Google to improve its products, so don't send sensitive data to a demo that uses it.
 
 **Hugging Face Spaces:** create a Space with the **Docker** SDK, add this header to the top of the Space's `README.md`, and push the repo. Hugging Face may require a paid plan for Docker Spaces on free hardware, so check its current terms.
 
