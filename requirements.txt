@@ -4,4 +4,4 @@ anthropic>=0.40
 google-genai>=1.0
 fastembed>=0.4
 numpy>=1.26
-pydantic>=2.7
+pydantic>=2.14.4
