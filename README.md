@@ -2,7 +2,7 @@
 
 A production-style Retrieval-Augmented Generation (RAG) service. It indexes a set of documents, retrieves the most relevant passages for a question using local embeddings, and streams a **grounded, cited answer** from Claude.
 
-**Live demo:** `<your-demo-url>`  |  **Stack:** Python, FastAPI, Claude API, fastembed (ONNX), NumPy, Docker
+**Live demo:** https://docmind-rag-bq7g.onrender.com/ (free tier: the first request after idle can take about a minute)  |  **Stack:** Python, FastAPI, Claude API, fastembed (ONNX), NumPy, Docker
 
 ## How it works
 
@@ -50,25 +50,25 @@ The eval checks whether the correct source document appears in the top-k results
 | hit-rate@4 | _run it and fill in_ |
 | MRR@4 | _run it and fill in_ |
 
-## Deploy the live demo (free)
+## Deploy the live demo
 
-### Option A: Hugging Face Spaces (recommended)
+### Render (used for the live demo)
 
-1. Create a new Space at huggingface.co/new-space, choose **Docker** as the SDK, and make it public.
-2. Add this block to the very top of `README.md` **in the Space repo** (Spaces requires it):
-   ```
-   ---
-   title: DocMind RAG
-   sdk: docker
-   app_port: 7860
-   ---
-   ```
-3. In Space **Settings → Variables and secrets**, add a secret named `ANTHROPIC_API_KEY`. Optionally set `RATE_LIMIT_PER_MIN`.
-4. Push this repo to the Space: `git remote add space https://huggingface.co/spaces/<user>/<name> && git push space main`.
+New **Web Service** from your GitHub repo, runtime **Docker**, free instance type, and add `ANTHROPIC_API_KEY` as an environment variable. Optionally set `RATE_LIMIT_PER_MIN`. Free instances sleep after inactivity, so the first request can be slow.
 
-### Option B: Render
+### Hugging Face Spaces
 
-New **Web Service** from your GitHub repo, runtime **Docker**, add `ANTHROPIC_API_KEY` as an environment variable. Free instances sleep after inactivity, so the first request can be slow.
+Create a Space with the **Docker** SDK and add this block to the top of `README.md` in the Space repo:
+
+```
+---
+title: DocMind RAG
+sdk: docker
+app_port: 7860
+---
+```
+
+Add `ANTHROPIC_API_KEY` as a Space secret and push the repo to the Space. Note that Hugging Face may require a PRO subscription for Docker Spaces on free hardware, so check its current terms.
 
 Set a spending limit on your Anthropic API key, since the demo is public.
 
