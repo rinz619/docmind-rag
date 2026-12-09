@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DocMind RAG</title>
+<style>
+  :root { --bg:#0e1116; --card:#161b22; --line:#2a313c; --text:#e6edf3; --mute:#8b949e; --accent:#d97757; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.55 system-ui,sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:32px 16px 64px; }
+  h1 { margin:0 0 4px; font-size:26px; }
+  .sub { color:var(--mute); margin:0 0 24px; }
+  form { display:flex; gap:8px; }
+  input { flex:1; padding:12px 14px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--text); font-size:16px; }
+  button { padding:12px 18px; border:0; border-radius:10px; background:var(--accent); color:#fff; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:wait; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 24px; }
+  .chip { background:var(--card); border:1px solid var(--line); color:var(--mute); padding:6px 10px; border-radius:999px; font-size:13px; cursor:pointer; }
+  .chip:hover { color:var(--text); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px; }
+  .card h2 { margin:0 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); }
+  #answer { white-space:pre-wrap; }
+  .src { border-top:1px solid var(--line); padding:10px 0; font-size:14px; }
+  .src:first-of-type { border-top:0; }
+  .src b { color:var(--accent); }
+  .score { color:var(--mute); font-size:12px; margin-left:6px; }
+  .src p { margin:4px 0 0; color:var(--mute); white-space:pre-wrap; }
+  .err { color:#ff7b72; }
+  [hidden] { display:none; }
+  @media (max-width:480px) { form { flex-direction:column; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>DocMind</h1>
+  <p class="sub">Retrieval-augmented Q&amp;A over a backend engineering handbook, powered by Claude. Answers cite their sources.</p>
+
+  <form id="form">
+    <input id="q" placeholder="Ask a question…" maxlength="500" required>
+    <button id="go">Ask</button>
+  </form>
+  <div class="chips" id="chips"></div>
+
+  <div class="card" id="answerCard" hidden><h2>Answer</h2><div id="answer"></div></div>
+  <div class="card" id="srcCard" hidden><h2>Retrieved sources</h2><div id="sources"></div></div>
+</main>
+<script>
+const examples = [
+  "How do I avoid N+1 queries in Django?",
+  "When should I use select_for_update?",
+  "How does FastAPI dependency injection work?",
+  "What is a good Redis cache invalidation strategy?"
+];
+const $ = id => document.getElementById(id);
+examples.forEach(t => {
+  const c = document.createElement("span");
+  c.className = "chip"; c.textContent = t;
+  c.onclick = () => { $("q").value = t; $("form").requestSubmit(); };
+  $("chips").appendChild(c);
+});
+
+function esc(s){ return s.replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])); }
+
+function renderSources(list){
+  $("sources").innerHTML = list.map((s,i) =>
+    `<div class="src"><b>[${i+1}] ${esc(s.source)}</b><span class="score">similarity ${s.score}</span><p>${esc(s.text.slice(0,320))}${s.text.length>320?"…":""}</p></div>`
+  ).join("");
+  $("srcCard").hidden = false;
+}
+
+$("form").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("go").disabled = true;
+  $("answer").textContent = ""; $("answer").classList.remove("err");
+  $("answerCard").hidden = false; $("srcCard").hidden = true;
+  try {
+    const res = await fetch("/api/ask", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({question: $("q").value})
+    });
+    if (!res.ok) throw new Error((await res.json()).detail || res.statusText);
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    let buf = "";
+    while (true) {
+      const {value, done} = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, {stream:true});
+      const parts = buf.split("\n\n"); buf = parts.pop();
+      for (const p of parts) {
+        if (!p.startsWith("data: ")) continue;
+        const ev = JSON.parse(p.slice(6));
+        if (ev.type === "sources") renderSources(ev.sources);
+        else if (ev.type === "token") $("answer").textContent += ev.text;
+        else if (ev.type === "error") { $("answer").classList.add("err"); $("answer").textContent += "\n" + ev.message; }
+      }
+    }
+  } catch (err) {
+    $("answer").classList.add("err"); $("answer").textContent = err.message;
+  } finally { $("go").disabled = false; }
+});
+</script>
+</body>
+</html>

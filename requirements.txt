@@ -1,0 +1,7 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+anthropic>=0.40
+fastembed>=0.4
+numpy>=1.26
+pydantic>=2.7
+pytest>=8.0

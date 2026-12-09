@@ -1,0 +1,11 @@
+[
+  {"question": "How do I avoid N+1 queries in Django?", "expected_source": "django-performance.md"},
+  {"question": "When should I use select_for_update?", "expected_source": "django-performance.md"},
+  {"question": "Why is OFFSET pagination slow on large tables?", "expected_source": "django-performance.md"},
+  {"question": "How does dependency injection work in FastAPI?", "expected_source": "fastapi-guide.md"},
+  {"question": "Should I use async def or def for blocking database calls?", "expected_source": "fastapi-guide.md"},
+  {"question": "How can I stream LLM tokens to a browser?", "expected_source": "fastapi-guide.md"},
+  {"question": "What is the cache-aside pattern?", "expected_source": "caching-and-redis.md"},
+  {"question": "How do I prevent a cache stampede?", "expected_source": "caching-and-redis.md"},
+  {"question": "How do I build a rate limiter with Redis?", "expected_source": "caching-and-redis.md"}
+]
