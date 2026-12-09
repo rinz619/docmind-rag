@@ -2,6 +2,6 @@ fastapi>=0.115
 uvicorn[standard]>=0.30
 anthropic>=0.40
 google-genai>=1.0
-fastembed>=0.4
+fastembed>=0.9.1
 numpy>=1.26
 pydantic>=2.7
